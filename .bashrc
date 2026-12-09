@@ -104,22 +104,22 @@ case ${TERM} in
 esac
 
 # Connect to existing / create new ssh-agent
-ifs=$IFS
-IFS='
-' ssh_locks=("$(netstat -xl | grep -o "/.*/ssh-[A-Za-z0-9]*/agent.[0-9]*")")
-IFS=$ifs
-ssh_lock=""
-for lock in ${ssh_locks[@]}; do
-    if [[ -r $lock ]]; then
-        ssh_lock=$lock
-        break
+_ssh_agent_ok() { ssh-add -l >/dev/null 2>&1; [ $? -ne 2 ]; }
+if ! _ssh_agent_ok; then
+    _ssh_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/ssh-agent-$(id -u)"
+    _ssh_dir="${_ssh_dir%/}"
+    mkdir -p -m 700 "$_ssh_dir" 2>/dev/null
+    if [ -d "$_ssh_dir" ] && [ ! -L "$_ssh_dir" ] && [ -O "$_ssh_dir" ]; then
+        chmod 700 "$_ssh_dir"
+        export SSH_AUTH_SOCK="$_ssh_dir/agent.sock"
+        if ! _ssh_agent_ok; then
+            rm -f "$SSH_AUTH_SOCK"
+            eval "$(ssh-agent -t 8h -a "$SSH_AUTH_SOCK")" >/dev/null
+        fi
     fi
-done
-if [[ "x$ssh_lock" == "x" ]]; then
-    eval "$(ssh-agent)"
-else
-    export SSH_AUTH_SOCK=$ssh_lock
+    unset _ssh_dir
 fi
+unset -f _ssh_agent_ok
 
 # My configs
 shopt -s histappend
