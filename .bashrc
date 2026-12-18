@@ -330,18 +330,15 @@ export GPG_TTY='tty'
 
 __slurm_ps1 ()
 {
-    salloc="$(env | grep SLURM_NNODES)"
-    if [ "x$salloc" != "x" ]; then
-        printf " slurm[%d]" "$(echo "$salloc" | cut -f 2 -d =)"
+    if [ -n "$SLURM_NNODES" ]; then
+        printf " slurm[%d]" "$SLURM_NNODES"
     fi
 }
 
 __spack_ps1 ()
 {
-    command -v spack &>/dev/null || return
-    spack_env="$(spack env status | awk 'NF>1{print $NF}')"
-    if [ "x$spack_env" != "xenvironment" ]; then
-        echo -n "spack(${spack_env}) "
+    if [ -n "$SPACK_ENV" ]; then
+        echo -n "spack(${SPACK_ENV##*/}) "
     fi
 }
 
