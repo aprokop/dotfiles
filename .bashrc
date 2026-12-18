@@ -2,16 +2,14 @@
 # some apparently interactive shells such as scp and rcp that can't tolerate any
 # output. So make sure this doesn't display anything or bad things will happen!
 
-platform="unknown"
-unamestr=$(uname)
-if   [[ "$unamestr" == "Linux" ]]; then
-    platform="linux"
-elif [[ "$unamestr" == "Darwin" ]]; then
-    platform="darwin"
-fi
+case $OSTYPE in
+    linux*)  platform=linux ;;
+    darwin*) platform=darwin ;;
+    *)       platform=unknown ;;
+esac
 
 # Machine dependent parameters
-host=$(hostname)
+host=${HOSTNAME%%.*}
 MAKEPROC=1
 if   [[ "$host" == "jet"* ]]; then
     MAKEPROC=3
@@ -30,7 +28,7 @@ else
     export PATH="/opt/local/bin:$PATH"
 fi
 export PATH="$HOME/bin:$HOME/local/bin:/opt/bin:$PATH"
-export PATH="/home/xap/.pixi/bin:$PATH"
+export PATH="$HOME/.pixi/bin:$PATH"
 
 if [[ "$CPATH" != "" ]]; then
     export CPATH="$HOME/local/include:$CPATH"
@@ -63,15 +61,12 @@ fi
 
 for file in \
     "$HOME/local/share/cdargs/cdargs-bash.sh" \
-    "/usr/share/doc/git-core-doc/contrib/completion/git-completion.bash" \
     "/etc/profile.d/bash-completion.sh" \
     "/usr/local/etc/bash_completion" \
+    "/usr/share/doc/git-core-doc/contrib/completion/git-completion.bash" \
     "$HOME/local/share/bash-completion/completions/git" \
     "$HOME/local/share/bash-completion/completions/tig" \
     "$HOME/local/share/bash-completion/completions/tmux" \
-    "/etc/profile.d/autojump.sh" \
-    "$HOME/.autojump/etc/profile.d/autojump.sh" \
-    "/usr/share/autojump/autojump.sh" \
     ; do
     # shellcheck source=/dev/null
     [[ -s $file ]] && source "$file"
@@ -105,19 +100,21 @@ esac
 
 # Connect to existing / create new ssh-agent
 _ssh_agent_ok() { ssh-add -l >/dev/null 2>&1; [ $? -ne 2 ]; }
-if ! _ssh_agent_ok; then
-    _ssh_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/ssh-agent-$(id -u)"
-    _ssh_dir="${_ssh_dir%/}"
-    mkdir -p -m 700 "$_ssh_dir" 2>/dev/null
-    if [ -d "$_ssh_dir" ] && [ ! -L "$_ssh_dir" ] && [ -O "$_ssh_dir" ]; then
-        chmod 700 "$_ssh_dir"
-        export SSH_AUTH_SOCK="$_ssh_dir/agent.sock"
-        if ! _ssh_agent_ok; then
-            rm -f "$SSH_AUTH_SOCK"
-            eval "$(ssh-agent -t 8h -a "$SSH_AUTH_SOCK")" >/dev/null
+if [[ ! -S ${SSH_AUTH_SOCK:-} ]]; then
+    if ! _ssh_agent_ok; then
+        _ssh_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/ssh-agent-$(id -u)"
+        _ssh_dir="${_ssh_dir%/}"
+        mkdir -p -m 700 "$_ssh_dir" 2>/dev/null
+        if [ -d "$_ssh_dir" ] && [ ! -L "$_ssh_dir" ] && [ -O "$_ssh_dir" ]; then
+            chmod 700 "$_ssh_dir"
+            export SSH_AUTH_SOCK="$_ssh_dir/agent.sock"
+            if ! _ssh_agent_ok; then
+                rm -f "$SSH_AUTH_SOCK"
+                eval "$(ssh-agent -t 8h -a "$SSH_AUTH_SOCK")" >/dev/null
+            fi
         fi
+        unset _ssh_dir
     fi
-    unset _ssh_dir
 fi
 unset -f _ssh_agent_ok
 
@@ -154,7 +151,7 @@ elif [[ "$platform" == "darwin" ]]; then
 fi
 
 # helper commands
-alias chkcmd="command -v &>/dev/null"
+chkcmd() { command -v "$1" &>/dev/null; }
 
 # standard commands
 chkcmd anki                     && alias anki='anki -b /home/prok/.anki'
